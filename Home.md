@@ -2,4 +2,4 @@
 
 These pages discuss aspects of working with the emulation of ScriptX.Addon for ScriptX.Services
 
-* WaitForSpoolingComplete
+* [WaitForSpoolingComplete](WaitForSpoolingComplete)
