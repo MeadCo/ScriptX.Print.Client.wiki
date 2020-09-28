@@ -29,7 +29,7 @@ The single threaded nature of javascript means it is unacceptable to perform ope
 
 The solution is to use the foundation on which modern async/await is built but pared back to its more raw form - i.e. Promises / callbacks.
 
-The idea is that a sequence of code that follows a WaitForSpoolingComplete() can be wrapped into a code block with { } and a little syntactic sugar added to the WaitForSpoolingComplete() call.
+The idea is that a sequence of code that follows a WaitForSpoolingComplete() can be wrapped into a code block with { } and a little syntactic sugar added to the WaitForSpoolingComplete() call. The business logic code does not change.
 
 So, this trivial example:
 
@@ -50,5 +50,211 @@ MeadCo.ScriptX.WaitForSpoolingComplete().finally(function() {
 
 Note that there is a one line change. The remaining code is substantively unchanged.
 
-There are a number of common scenarios in which the WaitForSpoolingComplete function is used to create synchronous code. Approaches to upodating that code are discussed next.
+## Example Scenarious
 
+There are a number of common scenarios in which the WaitForSpoolingComplete function is used to create synchronous code. Approaches to updating that code are discussed next.
+
+### Common print function
+
+Printing may be called from many points in the code and so is wrapped in a single function:
+
+```
+function printReport(printSettings) {
+   factory.printing.printer = printSettings.printerName;
+   factory.printing.header = printSettings.header;
+   factory.printing.footer = "";
+   factory.printing.Print(false);
+   factory.printing.WaitForSpoolingComplete();
+}
+```
+
+The synchronicity of this function is made use of by the callers ... to echo the above trivial example:
+
+```
+printReport()
+self.close()
+```
+
+Updating this code, requires that the printReport() function returns a promise ...
+
+```
+function printReport(printSettings) {
+   factory.printing.printer = printSettings.printerName;
+   factory.printing.header = printSettings.header;
+   factory.printing.footer = "";
+   factory.printing.Print(false);
+   return MeadCo.ScriptX.WaitForSpoolingComplete();
+}
+```
+
+The calling code then changes to:
+
+```
+printReport.finally(function() {
+   self.close();
+}
+```
+
+#### More complex calling scenarios
+
+##### Conditional printing
+
+```
+var ps = printSettings;
+if ( condition1 ) {
+   printReport(ps);
+   // post printing action 
+   postPrint1();
+   postPrint2();
+   if ( condition2 ) {
+      ps.header = "new header";
+      printReport();
+      postPrint3();
+   }
+}
+```
+
+changes to:
+
+```
+var ps = printSettings;
+if ( condition1 ) {
+   printReport(ps).finally(function() {
+      // post printing action 
+      postPrint1();
+      postPrint2();
+      if ( condition2 ) {
+         ps.header = "new header";
+         printReport().finally(function() {
+            postPrint3();
+         });
+      }
+   });
+}
+```
+
+##### Loops
+
+2 examples. The first is easier when there is no tail processing after the loop.
+
+```
+function printReports() {
+
+   for(i=0; i<10; i++) {
+ 
+      if ( shouldPrintReport(i) ) {
+         var ps = { header: "Report: " + i };
+         printReport(ps);
+         postPrinting1();
+         postPrinting2();
+      }
+   
+   }
+
+   // no code relying on synchronous behaviour here makes it easier.
+}
+
+...
+
+printReports();
+// no code relying on synchronous behaviour here.
+```
+
+becomes
+
+```
+function printReports(iStart) {
+
+   iStart = (typeof iStart !== 'undefined') ? iStart : 0;
+
+   for(i=iStart; i<10; i++) {
+ 
+      if ( shouldPrintReport(i) ) {
+         var ps = { header: "Report: " + i };
+         printReport(ps).finally(function() {
+            postPrinting1();
+            postPrinting2();
+            printReports(i+1);
+         }
+         return;
+      }  
+   }
+
+   // no code relying on synchronous behaviour here makes it easier.
+}
+
+...
+printReports();
+// no code relying on synchronous behaviour here.
+// it would execute before reports are complete.
+
+```
+
+The second example shows tail processing and this requires a larger number of changes but the core logic code does not change.
+
+```
+function printReports() {
+
+   showBusyUI();
+
+   for(i=0; i<10; i++) {
+ 
+      if ( shouldPrintReport(i) ) {
+         var ps = { header: "Report: " + i };
+         printReport(ps);
+         postPrinting1();
+         postPrinting2();
+      }
+   
+   }
+
+   // code relying on synchronous behaviour here.
+   HideBusyUI();
+}
+
+...
+
+printReports();
+// also code relying on synchronous behaviour here.
+
+```
+
+becomes
+
+```
+function printReports(iStart,fnDoneAll) {
+
+   iStart = (typeof iStart !== 'undefined') ? iStart : 0;
+
+   if ( iStart === 0 ) {
+      showBusyUI();
+   }
+
+   for(i=iStart; i<10; i++) {
+ 
+      if ( shouldPrintReport(i) ) {
+         var ps = { header: "Report: " + i };
+         printReport(ps).finally(function() {
+            postPrinting1();
+            postPrinting2();
+            printReports(i+1,fnDoneAll);
+         }
+         return;
+      }
+   
+   }
+
+   // code relying on synchronous behaviour here.
+   // this code only executes if the loop reached completion 
+   HideBusyUI();
+   fnDoneAll();
+}
+
+...
+
+printReports(0,function() {
+   // code relying on synchronous behaviour here.
+});
+
+// code here will execute before prints complete.
+```
