@@ -258,3 +258,5 @@ printReports(0,function() {
 
 // code here will execute before prints complete.
 ```
+
+[See proof of concepts implementation](https://gist.github.com/PeteGCole/dab9a4f1f709251e125c44100b369920)
