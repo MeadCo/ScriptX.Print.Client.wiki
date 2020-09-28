@@ -175,7 +175,7 @@ function printReports(iStart) {
             postPrinting1();
             postPrinting2();
             printReports(i+1);
-         }
+         });
          return;
       }  
    }
@@ -238,7 +238,7 @@ function printReports(iStart,fnDoneAll) {
             postPrinting1();
             postPrinting2();
             printReports(i+1,fnDoneAll);
-         }
+         });
          return;
       }
    
