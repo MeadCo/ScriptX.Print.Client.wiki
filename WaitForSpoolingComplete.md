@@ -260,3 +260,11 @@ printReports(0,function() {
 ```
 
 [See proof of concepts implementation](https://gist.github.com/PeteGCole/dab9a4f1f709251e125c44100b369920)
+
+## A synchronous solution
+
+[See code example](https://gist.github.com/PeteGCole/e5b6ed2782538b2598a48d47c66649a0).
+
+The above is unsupported but may provide a basis for a solution for maintaining fully synchronous behaviour at the javascript level but will block the browser with probably quite bad side-effects.
+
+
